@@ -1,106 +1,79 @@
-import { View, Text, SafeAreaView, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import {
+  View,
+  SafeAreaView,
+  StyleSheet,
+  TouchableOpacity,
+  Text,
+  ScrollView,
+} from 'react-native';
 import Colors from '@/constants/Colors';
 import { Ionicons } from '@expo/vector-icons';
-import { MaterialIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { Link } from 'expo-router';
-
-const categories = [
-  {
-    name: 'Tiny homes',
-    icon: 'home',
-  },
-  {
-    name: 'Cabins',
-    icon: 'house-siding',
-  },
-  {
-    name: 'Trending',
-    icon: 'local-fire-department',
-  },
-  {
-    name: 'Play',
-    icon: 'videogame-asset',
-  },
-  {
-    name: 'City',
-    icon: 'apartment',
-  },
-  {
-    name: 'Beachfront',
-    icon: 'beach-access',
-  },
-  {
-    name: 'Countryside',
-    icon: 'nature-people',
-  },
-];
+import * as Haptics from 'expo-haptics';
+import { venueCategories } from '@/assets/data/venues';
 
 interface Props {
-  onCategoryChanged: (category: string) => void;
+  onFilterPress: () => void;
+  onCategoryPress: (category: string) => void;
 }
 
-const ExploreHeader = ({ onCategoryChanged }: Props) => {
+const ExploreHeader = ({ onFilterPress, onCategoryPress }: Props) => {
   const scrollRef = useRef<ScrollView>(null);
   const itemsRef = useRef<Array<TouchableOpacity | null>>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const selectCategory = (index: number) => {
+  const handleCategoryPress = (index: number) => {
     const selected = itemsRef.current[index];
     setActiveIndex(index);
     selected?.measure((x) => {
       scrollRef.current?.scrollTo({ x: x - 16, y: 0, animated: true });
     });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onCategoryChanged(categories[index].name);
+    onCategoryPress(venueCategories[index].name);
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
+    <SafeAreaView style={{ backgroundColor: '#fff' }}>
       <View style={styles.container}>
+        {/* ── Search + Filter row ── */}
         <View style={styles.actionRow}>
           <Link href={'/(modals)/booking'} asChild>
-            <TouchableOpacity>
-              <View style={styles.searchBtn}>
-                <Ionicons name="search" size={24} />
-                <View>
-                  <Text style={{ fontFamily: 'mon-sb' }}>Where to?</Text>
-                  <Text style={{ color: Colors.grey, fontFamily: 'mon' }}>Anywhere · Any week</Text>
-                </View>
+            <TouchableOpacity style={styles.searchBtn}>
+              <Ionicons name="search" size={20} color={Colors.grey} />
+              <View>
+                <Text style={styles.searchPrimary}>Find a venue</Text>
+                <Text style={styles.searchSecondary}>Any location · Any date</Text>
               </View>
             </TouchableOpacity>
           </Link>
-          <TouchableOpacity style={styles.filterBtn}>
-            <Ionicons name="options-outline" size={24} />
+          <TouchableOpacity style={styles.filterBtn} onPress={onFilterPress}>
+            <Ionicons name="options-outline" size={22} color="#1A1A1A" />
           </TouchableOpacity>
         </View>
 
+        {/* ── Category chips row (fixed) ── */}
         <ScrollView
-          horizontal
           ref={scrollRef}
+          horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            alignItems: 'center',
-            gap: 20,
-            paddingHorizontal: 16,
-          }}>
-          {categories.map((item, index) => (
-            <TouchableOpacity
-              ref={(el) => (itemsRef.current[index] = el)}
-              key={index}
-              style={activeIndex === index ? styles.categoriesBtnActive : styles.categoriesBtn}
-              onPress={() => selectCategory(index)}>
-              <MaterialIcons
-                name={item.icon as any}
-                size={24}
-                color={activeIndex === index ? '#000' : Colors.grey}
-              />
-              <Text style={activeIndex === index ? styles.categoryTextActive : styles.categoryText}>
-                {item.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          contentContainerStyle={styles.categoryRow}>
+          {venueCategories.map((item, index) => {
+            const active = activeIndex === index;
+            return (
+              <TouchableOpacity
+                key={item.name}
+                ref={(el) => (itemsRef.current[index] = el)}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => handleCategoryPress(index)}
+                activeOpacity={0.75}>
+                <Text style={styles.chipIcon}>{item.icon}</Text>
+                <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
+                  {item.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -110,72 +83,84 @@ const ExploreHeader = ({ onCategoryChanged }: Props) => {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#fff',
-    height: 130,
-    elevation: 2,
+    paddingBottom: 12,
+    elevation: 4,
     shadowColor: '#000',
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 6,
-    shadowOffset: {
-      width: 1,
-      height: 10,
-    },
+    shadowOffset: { width: 0, height: 4 },
   },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
+    gap: 12,
   },
-
   searchBtn: {
+    flex: 1,
     backgroundColor: '#fff',
     flexDirection: 'row',
     gap: 10,
-    padding: 14,
+    padding: 12,
     alignItems: 'center',
-    width: 280,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#c2c2c2',
+    borderColor: '#D0D0D0',
     borderRadius: 30,
     elevation: 2,
     shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: {
-      width: 1,
-      height: 1,
-    },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 1, height: 2 },
   },
-  filterBtn: {
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#A2A0A2',
-    borderRadius: 24,
-  },
-  categoryText: {
-    fontSize: 14,
+  searchPrimary: {
     fontFamily: 'mon-sb',
+    fontSize: 14,
+    color: '#1A1A1A',
+  },
+  searchSecondary: {
+    fontFamily: 'mon',
+    fontSize: 12,
     color: Colors.grey,
   },
-  categoryTextActive: {
-    fontSize: 14,
+  filterBtn: {
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: '#D0D0D0',
+    borderRadius: 24,
+    backgroundColor: '#fff',
+  },
+  categoryRow: {
+    paddingHorizontal: 16,
+    gap: 8,
+    alignItems: 'center',
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 50,
+    borderWidth: 1.5,
+    borderColor: '#DCDCDC',
+    backgroundColor: '#F7F7F7',
+  },
+  chipActive: {
+    borderColor: Colors.primary,
+    backgroundColor: '#FFF0F2',
+  },
+  chipIcon: {
+    fontSize: 15,
+  },
+  chipLabel: {
     fontFamily: 'mon-sb',
-    color: '#000',
+    fontSize: 13,
+    color: '#555',
   },
-  categoriesBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: 8,
-  },
-  categoriesBtnActive: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomColor: '#000',
-    borderBottomWidth: 2,
-    paddingBottom: 8,
+  chipLabelActive: {
+    color: Colors.primary,
   },
 });
 

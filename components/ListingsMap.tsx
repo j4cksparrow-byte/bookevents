@@ -1,8 +1,7 @@
 import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import React, { memo, useEffect, useRef } from 'react';
 import { defaultStyles } from '@/constants/Styles';
-import { Marker } from 'react-native-maps';
-import MapView from 'react-native-map-clustering';
+import MapView, { Marker } from 'react-native-maps';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '@/constants/Colors';
@@ -52,44 +51,14 @@ const ListingsMap = memo(({ listings }: Props) => {
     mapRef.current?.animateToRegion(region);
   };
 
-  // Overwrite the renderCluster function to customize the cluster markers
-  const renderCluster = (cluster: any) => {
-    const { id, geometry, onPress, properties } = cluster;
 
-    const points = properties.point_count;
-    return (
-      <Marker
-        key={`cluster-${id}`}
-        coordinate={{
-          longitude: geometry.coordinates[0],
-          latitude: geometry.coordinates[1],
-        }}
-        onPress={onPress}>
-        <View style={styles.marker}>
-          <Text
-            style={{
-              color: '#000',
-              textAlign: 'center',
-              fontFamily: 'mon-sb',
-            }}>
-            {points}
-          </Text>
-        </View>
-      </Marker>
-    );
-  };
 
   return (
     <View style={defaultStyles.container}>
       <MapView
         ref={mapRef}
-        animationEnabled={false}
         style={StyleSheet.absoluteFillObject}
-        initialRegion={INITIAL_REGION}
-        clusterColor="#fff"
-        clusterTextColor="#000"
-        clusterFontFamily="mon-sb"
-        renderCluster={renderCluster}>
+        initialRegion={INITIAL_REGION}>
         {/* Render all our marker as usual */}
         {listings.features.map((item: any) => (
           <Marker
@@ -100,7 +69,7 @@ const ListingsMap = memo(({ listings }: Props) => {
             key={item.properties.id}
             onPress={() => onMarkerSelected(item)}>
             <View style={styles.marker}>
-              <Text style={styles.markerText}>€ {item.properties.price}</Text>
+              <Text style={styles.markerText}>$ {item.properties.price}</Text>
             </View>
           </Marker>
         ))}

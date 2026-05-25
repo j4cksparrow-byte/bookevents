@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
-import React, { useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, Image, Dimensions, TouchableOpacity, Share } from 'react-native';
-import listingsData from '@/assets/data/airbnb-listings.json';
+import React, { useLayoutEffect, useState } from 'react';
+import { View, Text, StyleSheet, Image, Dimensions, TouchableOpacity, Share, ScrollView } from 'react-native';
+import { mockVenues, mockFoodPackages, FoodPackage } from '@/assets/data/venues';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '@/constants/Colors';
 import Animated, {
@@ -12,21 +12,25 @@ import Animated, {
   useScrollViewOffset,
 } from 'react-native-reanimated';
 import { defaultStyles } from '@/constants/Styles';
+import DatePicker from 'react-native-modern-datepicker';
 
 const { width } = Dimensions.get('window');
 const IMG_HEIGHT = 300;
 
 const DetailsPage = () => {
   const { id } = useLocalSearchParams();
-  const listing = (listingsData as any[]).find((item) => item.id === id);
+  const listing = mockVenues.find((item) => item.id === id);
   const navigation = useNavigation();
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  
+  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedFood, setSelectedFood] = useState<FoodPackage | null>(null);
 
   const shareListing = async () => {
     try {
       await Share.share({
-        title: listing.name,
-        url: listing.listing_url,
+        title: listing?.name,
+        url: listing?.xl_picture_url,
       });
     } catch (err) {
       console.log(err);
@@ -84,6 +88,16 @@ const DetailsPage = () => {
     };
   }, []);
 
+  if (!listing) return null;
+
+  const calculateTotal = () => {
+     let base = listing.price;
+     if (selectedFood) {
+         base += selectedFood.price_per_person * 50; // assumed 50 minimum guests for food packages
+     }
+     return base;
+  }
+
   return (
     <View style={styles.container}>
       <Animated.ScrollView
@@ -99,45 +113,85 @@ const DetailsPage = () => {
         <View style={styles.infoContainer}>
           <Text style={styles.name}>{listing.name}</Text>
           <Text style={styles.location}>
-            {listing.room_type} in {listing.smart_location}
+            {listing.category}
           </Text>
           <Text style={styles.rooms}>
-            {listing.guests_included} guests · {listing.bedrooms} bedrooms · {listing.beds} bed ·{' '}
-            {listing.bathrooms} bathrooms
+            Up to {listing.capacity} guests
           </Text>
           <View style={{ flexDirection: 'row', gap: 4 }}>
             <Ionicons name="star" size={16} />
             <Text style={styles.ratings}>
-              {listing.review_scores_rating / 20} · {listing.number_of_reviews} reviews
+              {(listing.review_scores_rating / 20).toFixed(1)} ratings
             </Text>
           </View>
+          
           <View style={styles.divider} />
-
-          <View style={styles.hostView}>
-            <Image source={{ uri: listing.host_picture_url }} style={styles.host} />
-
-            <View>
-              <Text style={{ fontWeight: '500', fontSize: 16 }}>Hosted by {listing.host_name}</Text>
-              <Text>Host since {listing.host_since}</Text>
-            </View>
+          <Text style={styles.description}>{listing.description}</Text>
+          
+          <View style={styles.divider} />
+          <Text style={styles.sectionHeader}>Select Event Date</Text>
+          <View style={styles.pickerContainer}>
+            <DatePicker 
+               options={{
+                 backgroundColor: '#fff',
+                 textHeaderColor: Colors.primary,
+                 textDefaultColor: '#000',
+                 selectedTextColor: '#fff',
+                 mainColor: Colors.primary,
+                 textSecondaryColor: Colors.grey,
+                 borderColor: 'rgba(122, 146, 165, 0.1)',
+               }}
+               current="2026-04-20"
+               selected={selectedDate}
+               mode="calendar"
+               minimumDate="2026-04-18"
+               onSelectedChange={(date: string) => setSelectedDate(date)}
+            />
           </View>
 
           <View style={styles.divider} />
+          <Text style={styles.sectionHeader}>Add a Food Package</Text>
+          <Text style={styles.rooms}>Optional catering for 50 guests minimum.</Text>
+          
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16 }}>
+            {mockFoodPackages.map((pkg) => (
+              <TouchableOpacity 
+                key={pkg.id} 
+                style={[
+                  styles.foodCard, 
+                  selectedFood?.id === pkg.id && styles.foodCardSelected
+                ]}
+                onPress={() => setSelectedFood(selectedFood?.id === pkg.id ? null : pkg)}
+              >
+                <Image source={{ uri: pkg.image_url }} style={styles.foodImage} />
+                <View style={{ padding: 12 }}>
+                   <Text style={styles.foodName}>{pkg.name}</Text>
+                   <Text style={styles.foodPrice}>${pkg.price_per_person} / guest</Text>
+                </View>
+                {selectedFood?.id === pkg.id && (
+                  <View style={styles.checkBadge}>
+                    <Ionicons name="checkmark" size={16} color="#fff" />
+                  </View>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-          <Text style={styles.description}>{listing.description}</Text>
         </View>
       </Animated.ScrollView>
 
       <Animated.View style={defaultStyles.footer} entering={SlideInDown.delay(200)}>
         <View
           style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <TouchableOpacity style={styles.footerText}>
-            <Text style={styles.footerPrice}>€{listing.price}</Text>
-            <Text>night</Text>
-          </TouchableOpacity>
+          <View style={{ height: '100%', justifyContent: 'center' }}>
+            <Text style={styles.footerPrice}>${calculateTotal().toLocaleString()}</Text>
+            <Text style={{ fontFamily: 'mon' }}>
+              {selectedFood ? 'Venue + Food (50)' : 'Base Venue '}
+            </Text>
+          </View>
 
-          <TouchableOpacity style={[defaultStyles.btn, { paddingRight: 20, paddingLeft: 20 }]}>
-            <Text style={defaultStyles.btnText}>Reserve</Text>
+          <TouchableOpacity style={[defaultStyles.btn, { paddingRight: 20, paddingLeft: 20 }]} onPress={() => {}}>
+            <Text style={defaultStyles.btnText}>Book Now</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -183,23 +237,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.grey,
     marginVertical: 16,
   },
-  host: {
-    width: 50,
-    height: 50,
-    borderRadius: 50,
-    backgroundColor: Colors.grey,
-  },
-  hostView: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  footerText: {
-    height: '100%',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  description: {
+    fontSize: 16,
+    marginTop: 10,
+    fontFamily: 'mon',
   },
   footerPrice: {
     fontSize: 18,
@@ -226,12 +267,65 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.grey,
   },
-
-  description: {
-    fontSize: 16,
+  sectionHeader: {
+    fontSize: 20,
+    fontFamily: 'mon-b',
     marginTop: 10,
-    fontFamily: 'mon',
   },
+  pickerContainer: {
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: Colors.grey,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  foodCard: {
+    width: 220,
+    marginRight: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    paddingBottom: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    position: 'relative'
+  },
+  foodCardSelected: {
+    borderColor: Colors.primary,
+    borderWidth: 2,
+    backgroundColor: '#FFF0F2',
+  },
+  foodImage: {
+    width: '100%',
+    height: 120,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+  },
+  foodName: {
+    fontFamily: 'mon-sb',
+    fontSize: 16,
+    marginBottom: 4,
+  },
+  foodPrice: {
+    fontFamily: 'mon',
+    color: Colors.grey,
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: -10,
+    right: -10,
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    width: 24,
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#fff',
+  }
 });
 
 export default DetailsPage;
